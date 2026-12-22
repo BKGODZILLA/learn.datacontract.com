@@ -1,0 +1,118 @@
+apiVersion: "v3.2.0"
+kind: "DataContract"
+id: "orders_v2_consumer_sku_sale"
+name: "Orders"
+version: "2.0.0"
+status: "active"
+servers:
+  - server: "Orders"
+    type: "postgres"
+    host: "localhost"
+    port: 5433
+    database: "workshop"
+    schema: "sku_sales_input"
+schema:
+  - name: "line_items"
+    businessName: "Schema 1"
+    logicalType: "object"
+    physicalType: "VIEW"
+    properties:
+      - name: "order_id"
+        logicalType: "string"
+        description: ""
+        physicalType: "TEXT"
+        relationships:
+          - type: "foreignKey"
+            to: "orders.order_id"
+        quality:
+          - type: "sql"
+            description: "Every order id in line items exists in orders"
+            query: |-
+              SELECT COUNT(*)
+              FROM line_items AS li
+              WHERE NOT EXISTS (
+                  SELECT 1
+                  FROM orders AS o
+                  WHERE o.order_id = li.order_id
+              )
+            mustBe: 0
+      - name: "sku"
+        logicalType: "string"
+        description: ""
+        physicalType: "TEXT"
+        synonyms:
+          - synonym: "article number"
+      - name: "quantity"
+        logicalType: "integer"
+        description: ""
+        physicalType: "BIGINT"
+        quality:
+          - type: "sql"
+            query: "SELECT COUNT(*) FROM {table} WHERE {property} <= 0"
+            mustBe: 0
+            description: "Quantity is always greater than zero"
+    context:
+      instructions: "One row per purchased SKU in an order."
+    synonyms:
+      - synonym: "order lines"
+  - name: "orders"
+    businessName: "Schema 2"
+    logicalType: "object"
+    physicalType: "VIEW"
+    properties:
+      - name: "order_id"
+        logicalType: "string"
+        description: ""
+        physicalType: "TEXT"
+        quality:
+          - type: "sql"
+            description: "Order IDs are unique"
+            query: |-
+              SELECT COUNT(*) - COUNT(DISTINCT {property})
+              FROM {table}
+            mustBe: 0
+      - name: "order_timestamp"
+        logicalType: "date"
+        description: ""
+        physicalType: "TIMESTAMPTZ"
+    quality:
+      - type: "sql"
+        mustBeGreaterThan: 0
+        query: |-
+          SELECT COUNT(*)
+          FROM orders
+        description: "Orders table is not empty"
+    context:
+      instructions: "One row per order. Join line_items on order_id to get the purchased SKUs."
+    synonyms:
+      - synonym: "purchases"
+tags:
+  - "orders"
+  - "ecommerce"
+description:
+  purpose: "The fields the SKU Sales data product actually needs from orders_v2"
+  usage: ""
+  limitations: ""
+context:
+  constraints:
+    - constraint: "Never output customer_email_address or customer_id. Aggregate the data instead."
+team:
+  name: "purchasing_analytics_team"
+  members:
+    - username: "owner@example.com"
+      name: ""
+      role: "owner"
+support:
+  - channel: "#purchasing-analytics"
+    url: "https://example.slack.com/archives/purchasing-analytics"
+    tool: "slack"
+slaProperties:
+  - property: "retention"
+    value: 10
+    unit: "y"
+    element: "orders.order_timestamp"
+    description: "Orders are deleted after 10 years"
+  - property: "frequency"
+    value: 1
+    unit: "d"
+    description: "Data updated daily"
