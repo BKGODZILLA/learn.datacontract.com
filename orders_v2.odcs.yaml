@@ -88,10 +88,6 @@ schema:
             query: "SELECT COUNT(*) FROM ${table} WHERE ${property} < 0;"
             mustBe: 0
             description: "Order total cannot be negative"
-      - name: "customer_id"
-        logicalType: "string"
-        description: ""
-        physicalType: "TEXT"
       - name: "customer_email_address"
         logicalType: "string"
         description: ""
